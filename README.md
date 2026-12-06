@@ -99,7 +99,7 @@ bin/rails db:migrate   # 本插件没有迁移，跑一次是常规步骤
 ```json
 {
   "plugin": "discourse-apple-app-login",
-  "version": "0.2.3",
+  "version": "0.2.4",
   "enabled": true,
   "native": true,
   "bound_only": false,

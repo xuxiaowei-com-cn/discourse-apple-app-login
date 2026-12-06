@@ -17,7 +17,7 @@ module AppleAppLogin
   # 「装了但没开」。status 始终返回 200；challenge / create / register 在未开启时返回 404。
   class NativeController < ::ApplicationController
     PLUGIN_NAME = "discourse-apple-app-login"
-    VERSION = "0.2.3"
+    VERSION = "0.2.4"
     REGISTRATION_TICKET_TTL = 10.minutes
     MIN_USERNAME_LENGTH = 3
     SUGGESTED_USERNAME_LENGTH = 20
@@ -465,7 +465,17 @@ module AppleAppLogin
       return "apple_app_login.registration_failed" if user.nil?
 
       errors = user.errors
-      return "apple_app_login.username_taken" if errors.of_kind?(:username, :taken)
+      # Discourse 的用户名唯一性错误不一定用 :taken 这个 error kind（实测消息是
+      # “Username 必须唯一”），所以同时看 details 与完整文案，避免误报成 username_invalid。
+      username_taken =
+        errors.of_kind?(:username, :taken) ||
+          (errors.details[:username] || []).any? { |detail| %i[taken unique].include?(detail[:error]) } ||
+          errors.full_messages_for(:username).any? do |message|
+            normalized = message.to_s.downcase
+            message.include?("唯一") || normalized.include?("unique") ||
+              normalized.include?("taken") || normalized.include?("already been")
+          end
+      return "apple_app_login.username_taken" if username_taken
       return "apple_app_login.username_invalid" if errors.include?(:username)
       return "apple_app_login.email_taken" if errors.of_kind?(:email, :taken)
       return "apple_app_login.email_invalid" if errors.include?(:email)

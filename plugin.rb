@@ -2,7 +2,7 @@
 
 # name: discourse-apple-app-login
 # about: iOS App 内原生 Apple 登录（Sign in with Apple）。App 拿系统 Apple 账号的 identityToken，插件用 Apple JWKS 本地验签，按 sub 找已绑定 Apple 的论坛用户，再签发用户 API Key。只做原生接口，网页 Apple 登录 / 注册仍由 Discourse 内置的 discourse-apple-auth 负责。
-# version: 0.2.3
+# version: 0.2.4
 # authors: 徐晓伟<xuxiaowei@xuxiaowei.com.cn>
 # url: https://cnb.cool/xuxiaowei.com.cn/discourse-apple-app-login
 
