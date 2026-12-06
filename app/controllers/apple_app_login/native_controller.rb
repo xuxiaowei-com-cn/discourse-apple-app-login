@@ -17,7 +17,7 @@ module AppleAppLogin
   # 「装了但没开」。status 始终返回 200；challenge / create / register 在未开启时返回 404。
   class NativeController < ::ApplicationController
     PLUGIN_NAME = "discourse-apple-app-login"
-    VERSION = "0.2.1"
+    VERSION = "0.2.2"
     REGISTRATION_TICKET_TTL = 10.minutes
     MIN_USERNAME_LENGTH = 3
     SUGGESTED_USERNAME_LENGTH = 20
@@ -363,8 +363,9 @@ module AppleAppLogin
             description: field.description.to_s,
             field_type: field.field_type,
             required: field.required,
-            options: field.options,
-            max_length: field.max_length,
+            # UserField 没有 options / max_length 列：下拉选项在 user_field_options 关联里。
+            options: field.user_field_options.map(&:value),
+            max_length: field.respond_to?(:max_length) ? field.max_length : nil,
           }
         end
     end
