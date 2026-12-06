@@ -1,15 +1,17 @@
 # Discourse Apple App 登录插件
 
-这个插件给 **iOS App 内原生 Sign in with Apple** 提供三个接口：App 用系统 Apple 账号拿到
-`identityToken`，插件用 Apple 公开的 JWKS 本地验签，按 `sub` 找到**已经绑定 Apple** 的论坛用户，
-再签发一把用户 API Key。
+这个插件给 **iOS App 内原生 Sign in with Apple** 提供登录与可选注册接口：App 用系统 Apple 账号拿到
+`identityToken`，插件用 Apple 公开的 JWKS 本地验签，按 `sub` 找到论坛用户并签发用户 API Key。
 
-它**不提供网页登录按钮，也不创建论坛账号**：
-
-- 网页 Apple 登录 / 注册 / 绑定已有账号：由 Discourse 内置的
+- 已绑定 Apple 的用户：App 内一键登录；
+- 未绑定用户：默认返回 `not_linked`，引导去网页注册 / 绑定；开启
+  `apple_app_login_registration_enabled` 且 `discourse-sms` 打开
+  `sms_require_phone_on_app_signup` 后，插件返回一次性 `registration_ticket`，App 收集用户名、
+  手机号、短信码和条款后调 `/apple-app-login/register`，在 App 内完整建号（建号、绑手机号、
+  绑 Apple、签发 api_key）；
+- 网页 Apple 登录 / 注册 / 绑定已有账号仍由 Discourse 内置的
   [`discourse-apple-auth`](https://github.com/discourse/discourse-apple-auth) 负责；
-- 手机号绑定 / 发帖前实名要求：由 [`discourse-sms`](https://cnb.cool/xuxiaowei.com.cn/discourse-sms) 负责；
-- 本插件只负责「App 内一键登录 + 签发 api_key」，只对已绑定 Apple 的用户生效。
+- 手机号验证 / 绑定由 [`discourse-sms`](https://cnb.cool/xuxiaowei.com.cn/discourse-sms) 负责。
 
 这样拆的原因：网页 Apple 登录要持有 Apple 的 `.p8` 私钥（Services ID + Team ID + Key ID + PEM），
 而原生登录只需要 Apple 公开的 JWKS，**不需要 client_secret**。同一个论坛可以服务多个 App
@@ -44,10 +46,15 @@ sequenceDiagram
   Note over App,D: 如果 current_user.sms_phone_binding_required=true<br/>App 再走 discourse-sms 的手机号绑定
 ```
 
-未绑定时返回 `not_linked`，App 引导用户先在论坛完成注册 / 绑定：
+未绑定时：
 
-- 新用户：打开论坛的 `/user-api-key/new` 或 `/signup`，用网页「通过 Apple 登录」注册；
-- 老用户：登录论坛后访问 `/auth/apple`，或在「偏好设置 → 关联账号」里点 Apple。
+- 注册已开启（本插件 `apple_app_login_registration_enabled` + SMS 的
+  `sms_require_phone_on_app_signup` + Apple 返回已验证邮箱）：返回 `not_linked` +
+  `registration_ticket`，App 打开注册页，拿到 SMS `registration_token` 后调
+  `/apple-app-login/register` 建号；
+- 注册未开启或 Apple 没有返回邮箱：只返回 `not_linked`，App 给「去论坛网页注册 / 绑定」入口
+  （打开应用内 `/user-api-key/new`）；老用户仍可在论坛访问 `/auth/apple`，或在
+  「偏好设置 → 关联账号」里绑定 Apple。
 
 绑定关系写入 Discourse 的 `user_associated_accounts`：
 
@@ -84,24 +91,27 @@ bin/rails db:migrate   # 本插件没有迁移，跑一次是常规步骤
 | `apple_app_login_enabled` | false | 插件总开关；关闭时 `status.enabled=false`，App 隐藏入口 |
 | `apple_app_login_native_enabled` | false | 原生登录开关；关闭时 `challenge` / `user-api-key` 返回 404 |
 | `apple_app_login_native_client_ids` | 空 | 允许的 identityToken `aud`，列表设置，一条一个 iOS Bundle ID：生产 `io.xuxiaowei.www`、开发 `io.xuxiaowei.www.dev` |
+| `apple_app_login_registration_enabled` | false | 允许未绑定 Apple 用户在 App 内完整注册；需要 `discourse-sms` 开启 `sms_require_phone_on_app_signup` |
 
 `status` 返回：
 
 ```json
 {
   "plugin": "discourse-apple-app-login",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "enabled": true,
   "native": true,
-  "bound_only": true,
-  "web": true
+  "bound_only": false,
+  "web": true,
+  "registration": true
 }
 ```
 
 - `enabled`：总开关；
 - `native`：总开关 + 原生开关 + aud 白名单都就绪；
 - `web`：Discourse 内置的 `discourse-apple-auth` 是否开启（供 App 在 `not_linked` 时决定是否引导去网页）；
-- `bound_only`：固定 `true`，表示只对已绑定用户签发。
+- `registration`：是否允许未绑定用户在 App 内完整注册；
+- `bound_only`：注册关闭时为 `true`（只对已绑定用户签发）；注册开启时为 `false`。
 
 ## 接口
 
@@ -156,6 +166,56 @@ bin/rails db:migrate   # 本插件没有迁移，跑一次是常规步骤
 | `apple_app_login.public_key_invalid` | 422 | 公钥不是 RSA 或小于 2048 位 |
 | `apple_app_login.client_id_invalid` | 422 | `client_id` 为空或过长 |
 | `apple_app_login.internal` | 500 | 兜底，日志有 `[apple-app-login]` 前缀 |
+
+## App 内完整注册（0.2.0+）
+
+前置：
+
+- `apple_app_login_enabled` / `apple_app_login_native_enabled` /
+  `apple_app_login_registration_enabled` 全开；
+- `discourse-sms` 已启用，并打开 **`sms_require_phone_on_app_signup`**（与网页注册的
+  `sms_require_phone_on_signup` 分开）；
+- App 请求 Apple 时带 `email` scope（用户隐藏邮箱时是 `@privaterelay.appleid.com` 中继地址）。
+
+流程：
+
+1. `/apple-app-login/user-api-key` 验签后查不到绑定 → 返回
+   `{ error: "apple_app_login.not_linked", registration: true, registration_ticket, email,
+   email_verified, suggested_username }`；票据 10 分钟有效、一次性；
+2. App 调 `discourse-sms` 的 `/sms/app/registration/send_code` + `verify_code`（Captcha + 短信），
+   拿 `phone_number` 与 `registration_token`；
+3. App 调 `POST /apple-app-login/register`，字段：
+
+| 字段 | 必填 | 说明 |
+|--|--|--|
+| `registration_ticket` | 是 | 第 1 步返回的票据 |
+| `username` | 是 | 论坛用户名；App 用 `suggested_username` 预填 |
+| `name` | 否 | 昵称 |
+| `sms_phone` | 是 | SMS 插件返回的规范化手机号 |
+| `sms_registration_token` | 是 | SMS 插件返回的一次性注册 token |
+| `accepted_terms` | 是 | 必须为 `"true"` |
+| `nonce` | 是 | 与本次 `prepareNative` 的 nonce 一致（用于 api_key payload 解密校验） |
+| `public_key` / `padding` / `scopes` / `client_id` / `application_name` / `push_url` | 同登录 | 复用登录时的授权参数 |
+
+4. 插件校验票据 + SMS token，按论坛设置建号（`allow_new_registrations` / `invite_only` /
+   `must_approve_users` / 用户名规则 / 邮箱），写手机号绑定和 Apple 关联；
+5. `must_approve_users` 时返回 `pending_approval`（不签 key）；否则返回加密 api_key payload。
+
+注册错误码：
+
+| error | HTTP | 含义 |
+|--|--|--|
+| `apple_app_login.registration_disabled` | 404 | 本插件或 SMS 的 App 注册开关未开 |
+| `apple_app_login.registration_expired` | 422 | 票据不存在 / 过期 / 已用 |
+| `apple_app_login.email_required` | 422 | Apple 没有返回已验证邮箱 |
+| `apple_app_login.terms_required` | 422 | 没有勾选论坛条款 |
+| `apple_app_login.username_required` / `username_taken` / `username_invalid` | 422 | 用户名缺失 / 被占用 / 不合规则 |
+| `apple_app_login.email_taken` / `email_invalid` | 422 | 邮箱已注册 / 不合法 |
+| `apple_app_login.sms_unavailable` / `sms_token_invalid` | 422 | SMS 插件不可用 / 注册 token 无效 |
+| `apple_app_login.phone_invalid` / `phone_taken` | 422 / 409 | 手机号不合法 / 已绑定其他账号 |
+| `apple_app_login.invite_only` / `discourse_connect` | 403 | 论坛只允许邀请 / 使用 DiscourseConnect |
+| `apple_app_login.pending_approval` | 403 | 账号已建，等待管理员审核 |
+| `apple_app_login.already_linked` | 409 | 该 Apple sub 刚刚被其他账号绑定 |
 
 ## nonce 的编码（最容易踩的坑）
 
@@ -212,11 +272,11 @@ App **不能**把 challenge 返回的原始 nonce 直接塞给 Apple：
   `sms_phone_masked` / `sms_phone_binding_required`；
 - 未绑定时 App 用当前账号的 `User-Api-Key` 调 `discourse-sms` 的
   `/sms/send_code` + `/sms/verify_code` 完成绑定；
-- 新用户仍然通过网页 Apple 登录注册，注册后由 App 补绑手机号；本插件不做自动注册，
-  也不使用合成邮箱。
+- App 内完整注册走 `discourse-sms` 的 `/sms/app/registration/*`，由本插件在 `/register` 里调用
+  `DiscourseSms::Registration.complete!` 写入手机号绑定；仍要求短信验证码与论坛条款。
 
 > 不要用「手机号 + 假邮箱」自动建号：论坛的邀请制、审核、条款、实名验证都会被绕过，
-> 而且 `discourse-sms` 已经提供了 `sms_require_phone_on_signup` 与一次性注册 token。
+> 而且 `discourse-sms` 已经提供了 `sms_require_phone_on_app_signup` / `sms_require_phone_on_signup` 与一次性注册 token。
 
 ## 测试矩阵
 
@@ -225,6 +285,7 @@ App **不能**把 challenge 返回的原始 nonce 直接塞给 Apple：
 | Token | 有效 / 过期 / 错误签名 / 错误 iss / 错误 aud / 错误 nonce / 缺 sub / 未知 kid |
 | 重放 | 同一 identityToken 第二次请求 → `token_replayed` |
 | 绑定 | 已绑定 → 成功；未绑定 → `not_linked`；网页 Apple 注册的账号 → 原生能登录 |
+| 注册 | 注册开关开 / 关；Apple 有 / 无邮箱；用户名占用；手机号占用；`must_approve_users`；`invite_only` |
 | 账号状态 | 正常 / 待审核 / 停用 / 2FA / 禁言（可登录） |
 | 设置 | 插件关闭 / 原生关闭 / aud 为空 → App 隐藏入口 |
 | 构建 | 生产 / 开发 Bundle ID 都能通过 aud 校验；Release profile 含 Sign in with Apple |

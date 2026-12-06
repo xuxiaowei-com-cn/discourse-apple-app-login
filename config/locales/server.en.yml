@@ -6,3 +6,4 @@ en:
     apple_app_login_enabled: "Enable the Apple App Login plugin"
     apple_app_login_native_enabled: "Enable native Sign in with Apple inside the app (only issues API keys for users already linked to Apple)"
     apple_app_login_native_client_ids: "Allowed Apple identityToken audiences. Add one iOS Bundle ID per entry (e.g. io.xuxiaowei.www, io.xuxiaowei.www.dev). Do not add the web Services ID used by browser login"
+    apple_app_login_registration_enabled: "Allow users without a linked Apple account to create a forum account inside the app (requires the discourse-sms registration phone verification)"

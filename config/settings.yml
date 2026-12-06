@@ -26,3 +26,11 @@ plugins:
     list_type: simple
     allow_any: true
     area: "login"
+
+  # 未绑定 Apple 的用户是否允许在 App 内完整注册。
+  # 需要 discourse-sms 已启用并开启 sms_require_phone_on_app_signup：
+  # App 先走 SMS 注册验证拿一次性 registration_token，再交给本插件建号、绑手机号、绑 Apple。
+  apple_app_login_registration_enabled:
+    default: false
+    type: bool
+    area: "login"
