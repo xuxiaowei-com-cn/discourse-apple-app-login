@@ -7,3 +7,4 @@ zh_CN:
     apple_app_login_native_enabled: "启用 App 内原生 Apple 登录（只对已绑定 Apple 的论坛用户签发 API Key）"
     apple_app_login_native_client_ids: "允许的 Apple identityToken aud，可添加多个；填 iOS 应用的 Bundle ID（如 io.xuxiaowei.www、io.xuxiaowei.www.dev），不要填网页登录用的 Services ID"
     apple_app_login_registration_enabled: "允许未绑定 Apple 的用户在 App 内完成注册（需要 discourse-sms 的注册手机号验证）"
+    apple_app_login_allow_pending_users: "允许待管理员审核的用户通过 App 内 Apple 登录（会绕过 must_approve_users 的登录拦截，不建议生产开启）"

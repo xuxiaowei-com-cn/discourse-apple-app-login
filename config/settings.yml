@@ -34,3 +34,10 @@ plugins:
     default: false
     type: bool
     area: "login"
+
+  # 允许 active 但尚未通过管理员审核（must_approve_users）的用户登录。
+  # 仅用于调试 / 特殊站点；生产环境不建议绕过审核。
+  apple_app_login_allow_pending_users:
+    default: false
+    type: bool
+    area: "login"

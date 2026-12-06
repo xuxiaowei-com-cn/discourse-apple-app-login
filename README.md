@@ -92,13 +92,14 @@ bin/rails db:migrate   # 本插件没有迁移，跑一次是常规步骤
 | `apple_app_login_native_enabled` | false | 原生登录开关；关闭时 `challenge` / `user-api-key` 返回 404 |
 | `apple_app_login_native_client_ids` | 空 | 允许的 identityToken `aud`，列表设置，一条一个 iOS Bundle ID：生产 `io.xuxiaowei.www`、开发 `io.xuxiaowei.www.dev` |
 | `apple_app_login_registration_enabled` | false | 允许未绑定 Apple 用户在 App 内完成注册；需要 `discourse-sms` 开启 `sms_require_phone_on_app_signup` |
+| `apple_app_login_allow_pending_users` | false | 允许 active 但未通过管理员审核的用户登录；会绕过 `must_approve_users` 的登录拦截，仅用于调试，生产不建议开启 |
 
 `status` 返回：
 
 ```json
 {
   "plugin": "discourse-apple-app-login",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "enabled": true,
   "native": true,
   "bound_only": false,
@@ -160,7 +161,7 @@ bin/rails db:migrate   # 本插件没有迁移，跑一次是常规步骤
 | `apple_app_login.token_replayed` | 409 | 同一个 identityToken 已经用过 |
 | `apple_app_login.not_linked` | 409 | 该 Apple sub 还没绑定论坛账号 |
 | `apple_app_login.suspended` | 403 | 论坛账号被停用 |
-| `apple_app_login.pending_approval` | 403 | 待管理员审核 |
+| `apple_app_login.pending_approval` | 403 | 待管理员审核；可先审核账号，或开启 `apple_app_login_allow_pending_users` |
 | `apple_app_login.second_factor_required` | 403 | 账号启用了两步验证，原生登录不绕过 |
 | `apple_app_login.scopes_missing` / `scopes_not_allowed` | 422 | scope 缺失或不在站点白名单 |
 | `apple_app_login.public_key_invalid` | 422 | 公钥不是 RSA 或小于 2048 位 |

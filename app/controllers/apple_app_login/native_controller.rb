@@ -17,7 +17,7 @@ module AppleAppLogin
   # 「装了但没开」。status 始终返回 200；challenge / create / register 在未开启时返回 404。
   class NativeController < ::ApplicationController
     PLUGIN_NAME = "discourse-apple-app-login"
-    VERSION = "0.2.2"
+    VERSION = "0.2.3"
     REGISTRATION_TICKET_TTL = 10.minutes
     MIN_USERNAME_LENGTH = 3
     SUGGESTED_USERNAME_LENGTH = 20
@@ -96,7 +96,13 @@ module AppleAppLogin
       user = association.user
       return render_error("apple_app_login.suspended", 403) if user.respond_to?(:suspended?) && user.suspended?
 
-      unless user.active? && (!user.respond_to?(:approved?) || user.approved?)
+      # 默认遵守 must_approve_users；allow_pending_users 打开后，允许 active 但未审核的用户
+      # 通过 App 内 Apple 登录（仅用于调试 / 特殊站点，生产不建议绕过审核）。
+      approval_ok =
+        SiteSetting.apple_app_login_allow_pending_users ||
+          !user.respond_to?(:approved?) ||
+          user.approved?
+      unless user.active? && approval_ok
         return render_error("apple_app_login.pending_approval", 403)
       end
 
