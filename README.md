@@ -98,7 +98,7 @@ bin/rails db:migrate   # 本插件没有迁移，跑一次是常规步骤
 ```json
 {
   "plugin": "discourse-apple-app-login",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "enabled": true,
   "native": true,
   "bound_only": false,
@@ -181,7 +181,9 @@ bin/rails db:migrate   # 本插件没有迁移，跑一次是常规步骤
 
 1. `/apple-app-login/user-api-key` 验签后查不到绑定 → 返回
    `{ error: "apple_app_login.not_linked", registration: true, registration_ticket, email,
-   email_verified, suggested_username }`；票据 10 分钟有效、一次性；
+   email_verified, suggested_username, registration_fields }`；票据 10 分钟有效、一次性；
+   `registration_fields` 是论坛 `UserField.where(show_on_signup: true)` 的公开定义
+   （id / name / description / field_type / required / options / max_length），App 按它渲染注册表单；
 2. App 调 `discourse-sms` 的 `/sms/app/registration/send_code` + `verify_code`（Captcha + 短信），
    拿 `phone_number` 与 `registration_token`；
 3. App 调 `POST /apple-app-login/register`，字段：
@@ -193,7 +195,7 @@ bin/rails db:migrate   # 本插件没有迁移，跑一次是常规步骤
 | `name` | 否 | 昵称 |
 | `sms_phone` | 是 | SMS 插件返回的规范化手机号 |
 | `sms_registration_token` | 是 | SMS 插件返回的一次性注册 token |
-| `accepted_terms` | 是 | 必须为 `"true"` |
+| `user_fields[<id>]` | 视字段 | 按 `registration_fields` 渲染的论坛 UserField 值；必填字段（如 `confirm` 的同意条款）缺失会返回 `user_field_required` |
 | `nonce` | 是 | 与本次 `prepareNative` 的 nonce 一致（用于 api_key payload 解密校验） |
 | `public_key` / `padding` / `scopes` / `client_id` / `application_name` / `push_url` | 同登录 | 复用登录时的授权参数 |
 
@@ -208,7 +210,8 @@ bin/rails db:migrate   # 本插件没有迁移，跑一次是常规步骤
 | `apple_app_login.registration_disabled` | 404 | 本插件或 SMS 的 App 注册开关未开 |
 | `apple_app_login.registration_expired` | 422 | 票据不存在 / 过期 / 已用 |
 | `apple_app_login.email_required` | 422 | Apple 没有返回已验证邮箱 |
-| `apple_app_login.terms_required` | 422 | 没有勾选论坛条款 |
+| `apple_app_login.terms_required` | 422 | 旧版兼容错误；新流程用 `user_field_required` |
+| `apple_app_login.user_field_required` / `user_field_invalid` | 422 | 论坛必填 UserField 未填 / 值不合法 |
 | `apple_app_login.username_required` / `username_taken` / `username_invalid` | 422 | 用户名缺失 / 被占用 / 不合规则 |
 | `apple_app_login.email_taken` / `email_invalid` | 422 | 邮箱已注册 / 不合法 |
 | `apple_app_login.sms_unavailable` / `sms_token_invalid` | 422 | SMS 插件不可用 / 注册 token 无效 |

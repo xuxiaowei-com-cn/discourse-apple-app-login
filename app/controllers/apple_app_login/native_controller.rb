@@ -17,7 +17,7 @@ module AppleAppLogin
   # 「装了但没开」。status 始终返回 200；challenge / create / register 在未开启时返回 404。
   class NativeController < ::ApplicationController
     PLUGIN_NAME = "discourse-apple-app-login"
-    VERSION = "0.2.0"
+    VERSION = "0.2.1"
     REGISTRATION_TICKET_TTL = 10.minutes
     MIN_USERNAME_LENGTH = 3
     SUGGESTED_USERNAME_LENGTH = 20
@@ -149,7 +149,6 @@ module AppleAppLogin
       email = data["email"].to_s
       email_verified = data["email_verified"] == true
       return render_error("apple_app_login.email_required", 422) if email.empty? || !email_verified
-      return render_error("apple_app_login.terms_required", 422) unless params[:accepted_terms].to_s == "true"
 
       association =
         UserAssociatedAccount.find_by(provider_name: "apple", provider_uid: subject)
@@ -167,6 +166,9 @@ module AppleAppLogin
 
       username = params[:username].to_s.strip
       return render_error("apple_app_login.username_required", 422) if username.empty?
+
+      collected_fields = collect_user_fields
+      return render_error(collected_fields[:error], 422) if collected_fields[:error].present?
 
       name = params[:name].to_s.strip[0...100]
       user = nil
@@ -186,8 +188,11 @@ module AppleAppLogin
         user.update!(approved: false, approved_by_id: nil, approved_at: nil) unless approved
         user.activate
 
-        # App 注册页勾选了论坛条款；核心没有统一的条款字段，写一条自定义字段留痕。
-        user.custom_fields["apple_app_login_terms_accepted_at"] = Time.zone.now.iso8601
+        # 把 App 注册页按论坛 UserField 渲染的字段写回用户自定义字段；
+        # 必填校验已在 collect_user_fields 里完成。
+        collected_fields[:values].each do |field_id, value|
+          user.custom_fields["user_field_#{field_id}"] = value
+        end
         user.save!
 
         DiscourseSms::Registration.complete!(
@@ -330,6 +335,7 @@ module AppleAppLogin
                  email_verified: true,
                  email_required: false,
                  suggested_username: suggested_username(email),
+                 registration_fields: registration_fields,
                },
                status: 409
       else
@@ -342,6 +348,65 @@ module AppleAppLogin
                },
                status: 409
       end
+    end
+
+    # 论坛注册表单展示的 UserField（与 /signup 同一份数据）。App 按它渲染
+    # 条款确认、文本等字段，提交时回传 user_fields[<id>]。
+    def registration_fields
+      UserField
+        .where(show_on_signup: true)
+        .order(:position)
+        .map do |field|
+          {
+            id: field.id,
+            name: field.name,
+            description: field.description.to_s,
+            field_type: field.field_type,
+            required: field.required,
+            options: field.options,
+            max_length: field.max_length,
+          }
+        end
+    end
+
+    # 校验 App 提交的 user_fields，返回 { values: { id => value } } 或 { error: ... }。
+    def collect_user_fields
+      raw = params[:user_fields]
+      submitted =
+        if raw.respond_to?(:to_unsafe_h)
+          raw.to_unsafe_h
+        elsif raw.respond_to?(:to_h)
+          raw.to_h
+        else
+          {}
+        end
+
+      values = {}
+      registration_fields.each do |field|
+        raw_value = submitted[field[:id].to_s].to_s.strip
+        value = raw_value
+
+        if field[:field_type] == "confirm"
+          value = %w[1 true on].include?(raw_value.downcase) ? "1" : "0"
+          if field[:required] && value != "1"
+            return { error: "apple_app_login.user_field_required", field: field[:name] }
+          end
+        elsif field[:required] && value.blank?
+          return { error: "apple_app_login.user_field_required", field: field[:name] }
+        end
+
+        if field[:field_type] == "dropdown" && value.present? &&
+             !Array(field[:options]).map(&:to_s).include?(value)
+          return { error: "apple_app_login.user_field_invalid", field: field[:name] }
+        end
+        if field[:max_length].to_i.positive? && value.length > field[:max_length].to_i
+          return { error: "apple_app_login.user_field_invalid", field: field[:name] }
+        end
+
+        values[field[:id]] = value
+      end
+
+      { values: values }
     end
 
     def suggested_username(email)
