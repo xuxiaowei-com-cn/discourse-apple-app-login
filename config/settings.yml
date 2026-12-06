@@ -1,0 +1,28 @@
+# frozen_string_literal: true
+
+plugins:
+  apple_app_login_enabled:
+    default: false
+    client: true
+    type: bool
+    area: "login"
+
+  # App 内原生登录（iOS Sign in with Apple）：
+  # App 用 ASAuthorizationAppleIDProvider 拿到 identityToken，插件验签后按 sub 找
+  # **已经绑定 Apple** 的论坛用户，再签发用户 API Key。
+  # 关闭时只保留网页 Apple 登录（discourse-apple-auth）。
+  apple_app_login_native_enabled:
+    default: false
+    type: bool
+    area: "login"
+
+  # 允许的 Apple ID Token audience（列表，后台输入后回车/点加号添加，可填开发/生产多个）。
+  # iOS 原生 App 的 aud 是 Bundle ID，填 Xcode 的 PRODUCT_BUNDLE_IDENTIFIER：
+  #   io.xuxiaowei.www（生产）、io.xuxiaowei.www.dev（开发）。
+  # 不要填网页登录用的 Services ID（如 io.xuxiaowei.www.web），那是网页 token 的 aud。
+  apple_app_login_native_client_ids:
+    default: ""
+    type: list
+    list_type: simple
+    allow_any: true
+    area: "login"

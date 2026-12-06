@@ -1,0 +1,8 @@
+en:
+  plugins:
+    discourse_apple_app_login:
+      name: "Apple App Login"
+  site_settings:
+    apple_app_login_enabled: "Enable the Apple App Login plugin"
+    apple_app_login_native_enabled: "Enable native Sign in with Apple inside the app (only issues API keys for users already linked to Apple)"
+    apple_app_login_native_client_ids: "Allowed Apple identityToken audiences. Add one iOS Bundle ID per entry (e.g. io.xuxiaowei.www, io.xuxiaowei.www.dev). Do not add the web Services ID used by browser login"
