@@ -91,7 +91,7 @@ bin/rails db:migrate   # 本插件没有迁移，跑一次是常规步骤
 | `apple_app_login_enabled` | false | 插件总开关；关闭时 `status.enabled=false`，App 隐藏入口 |
 | `apple_app_login_native_enabled` | false | 原生登录开关；关闭时 `challenge` / `user-api-key` 返回 404 |
 | `apple_app_login_native_client_ids` | 空 | 允许的 identityToken `aud`，列表设置，一条一个 iOS Bundle ID：生产 `io.xuxiaowei.www`、开发 `io.xuxiaowei.www.dev` |
-| `apple_app_login_registration_enabled` | false | 允许未绑定 Apple 用户在 App 内完整注册；需要 `discourse-sms` 开启 `sms_require_phone_on_app_signup` |
+| `apple_app_login_registration_enabled` | false | 允许未绑定 Apple 用户在 App 内完成注册；需要 `discourse-sms` 开启 `sms_require_phone_on_app_signup` |
 
 `status` 返回：
 
@@ -110,7 +110,7 @@ bin/rails db:migrate   # 本插件没有迁移，跑一次是常规步骤
 - `enabled`：总开关；
 - `native`：总开关 + 原生开关 + aud 白名单都就绪；
 - `web`：Discourse 内置的 `discourse-apple-auth` 是否开启（供 App 在 `not_linked` 时决定是否引导去网页）；
-- `registration`：是否允许未绑定用户在 App 内完整注册；
+- `registration`：是否允许未绑定用户在 App 内完成注册；
 - `bound_only`：注册关闭时为 `true`（只对已绑定用户签发）；注册开启时为 `false`。
 
 ## 接口
@@ -167,7 +167,7 @@ bin/rails db:migrate   # 本插件没有迁移，跑一次是常规步骤
 | `apple_app_login.client_id_invalid` | 422 | `client_id` 为空或过长 |
 | `apple_app_login.internal` | 500 | 兜底，日志有 `[apple-app-login]` 前缀 |
 
-## App 内完整注册（0.2.0+）
+## App 内完成注册（0.2.0+）
 
 前置：
 
@@ -272,7 +272,7 @@ App **不能**把 challenge 返回的原始 nonce 直接塞给 Apple：
   `sms_phone_masked` / `sms_phone_binding_required`；
 - 未绑定时 App 用当前账号的 `User-Api-Key` 调 `discourse-sms` 的
   `/sms/send_code` + `/sms/verify_code` 完成绑定；
-- App 内完整注册走 `discourse-sms` 的 `/sms/app/registration/*`，由本插件在 `/register` 里调用
+- App 内完成注册走 `discourse-sms` 的 `/sms/app/registration/*`，由本插件在 `/register` 里调用
   `DiscourseSms::Registration.complete!` 写入手机号绑定；仍要求短信验证码与论坛条款。
 
 > 不要用「手机号 + 假邮箱」自动建号：论坛的邀请制、审核、条款、实名验证都会被绕过，

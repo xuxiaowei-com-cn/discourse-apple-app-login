@@ -10,7 +10,7 @@ module AppleAppLogin
   # 按 sub 找**已经绑定 Apple** 的论坛用户，再签发用户 API Key。
   #
   # 注册：未绑定时返回一次性 registration_ticket；App 收集用户名 / 手机号 / 短信验证码
-  # （discourse-sms 的注册 token）后调 /apple-login/register，由插件建号、绑手机号、
+  # （discourse-sms 的注册 token）后调 /apple-app-login/register，由插件建号、绑手机号、
   # 绑 Apple，再签发 api_key。只对同时安装并开启 discourse-sms 注册验证的论坛开放。
   #
   # 刻意不使用 requires_plugin：它会让 status 也 404，App 就无法区分「没装插件」与
@@ -45,7 +45,7 @@ module AppleAppLogin
         # 网页 Apple 登录（discourse-apple-auth）是否开启，供 App 在 not_linked 时
         # 决定是否引导用户去网页注册 / 绑定。
         web: web_enabled?,
-        # 是否允许未绑定用户在 App 内完整注册（需要 discourse-sms 的注册 token）。
+        # 是否允许未绑定用户在 App 内完成注册（需要 discourse-sms 的注册 token）。
         registration: registration_enabled?,
       }
     end
@@ -131,7 +131,7 @@ module AppleAppLogin
       render_error("apple_app_login.internal", 500)
     end
 
-    # 未绑定 Apple 的用户在 App 内完整注册。
+    # 未绑定 Apple 的用户在 App 内完成注册。
     #
     # 前置：create 返回的 registration_ticket（已验签的 sub / Apple 邮箱）+
     # discourse-sms 的 registration_token（手机号已验证）+ 用户名 + 条款勾选。

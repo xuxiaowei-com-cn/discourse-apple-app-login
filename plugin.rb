@@ -20,7 +20,7 @@ after_initialize do
     get "/apple-app-login/status" => "apple_app_login/native#status"
     post "/apple-app-login/challenge" => "apple_app_login/native#challenge"
     post "/apple-app-login/user-api-key" => "apple_app_login/native#create"
-    # 未绑定 Apple 的用户在 App 内完整注册：先拿 registration_ticket + SMS 注册 token，
+    # 未绑定 Apple 的用户在 App 内完成注册：先拿 registration_ticket + SMS 注册 token，
     # 再交给这里建号、绑手机号、绑 Apple、签发 api_key。
     post "/apple-app-login/register" => "apple_app_login/native#register"
   end
