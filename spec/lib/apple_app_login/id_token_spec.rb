@@ -36,7 +36,8 @@ RSpec.describe AppleAppLogin::IdToken do
 
   after { Discourse.cache.delete(described_class::JWKS_CACHE_KEY) }
 
-  def build_token(overrides = {}, key: private_key, header_kid: kid)
+  def build_token(overrides = {}, key: private_key, header_kid: kid, **extra_overrides)
+    overrides = overrides.merge(extra_overrides)
     now = Time.now.to_i
     payload = {
       iss: described_class::ISSUER,
