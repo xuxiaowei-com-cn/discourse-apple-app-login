@@ -15,6 +15,7 @@ module AppleAppLogin
   #
   # 刻意不使用 requires_plugin：它会让 status 也 404，App 就无法区分「没装插件」与
   # 「装了但没开」。status 始终返回 200；challenge / create / register 在未开启时返回 404。
+  # rubocop:disable Discourse/Plugins/CallRequiresPlugin -- status 必须始终可访问
   class NativeController < ::ApplicationController
     PLUGIN_NAME = "discourse-apple-app-login"
     VERSION = "0.2.4"
@@ -229,7 +230,7 @@ module AppleAppLogin
       Discourse.cache.delete(registration_ticket_key(ticket))
       if !approved
         return render json: { error: "apple_app_login.pending_approval", username: user.username },
-                      status: 403
+                      status: :forbidden
       end
 
       encrypted = AppleAppLogin::UserApiKeyIssuer.new(user: user, params: params).issue
@@ -343,7 +344,7 @@ module AppleAppLogin
                  suggested_username: suggested_username(email),
                  registration_fields: registration_fields,
                },
-               status: 409
+               status: :conflict
       else
         render json: {
                  error: "apple_app_login.not_linked",
@@ -352,7 +353,7 @@ module AppleAppLogin
                  email_verified: email_verified,
                  email_required: registration_enabled? && (email.empty? || !email_verified),
                },
-               status: 409
+               status: :conflict
       end
     end
 
@@ -534,3 +535,5 @@ module AppleAppLogin
     end
   end
 end
+
+# rubocop:enable Discourse/Plugins/CallRequiresPlugin
